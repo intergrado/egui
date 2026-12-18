@@ -140,7 +140,7 @@ similar-asserts = "2.0"
 skrifa = { version = "0.50.0", default-features = false, features = [
   "std",
   "autohint_shaping",
-] } # `glifo` 0.5 (vello_cpu 0.4's `text` feature, used only by `color_fonts`) still pins skrifa 0.49
+] }
 smallvec = "1.16"
 smithay-clipboard = "0.7.2" # 0.7.3 pulls smithay-client-toolkit 0.20 (calloop 0.14), duplicating the 0.19/0.13 that winit 0.30 needs
 static_assertions = "1.1"
@@ -160,7 +160,7 @@ unicode-general-category = "1.1"
 unicode-properties = { version = "0.1.4", default-features = false, features = ["emoji"] }
 unicode-script = "0.5.8"
 unicode-segmentation = "1.13"
-vello_cpu = { version = "0.4.0", default-features = false, features = [
+vello_cpu = { version = "0.5.0", default-features = false, features = [
   "std",
   "u8_pipeline",
   "f32_pipeline",
