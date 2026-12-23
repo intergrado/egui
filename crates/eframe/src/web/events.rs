@@ -163,11 +163,9 @@ fn install_keydown(runner_ref: &WebRunner, target: &EventTarget) -> Result<(), J
             }
 
             let modifiers = modifiers_from_kb_event(&event);
-            if !modifiers.ctrl
-                && !modifiers.command
-                // When text agent is focused, it is responsible for handling input events
-                && !runner.text_agent.has_focus()
-                && let Some(text) = text_from_keyboard_event(&event)
+            // When text agent is focused, it is responsible for handling input events
+            if !runner.text_agent.has_focus()
+                && let Some(text) = typed_text(&event, modifiers, runner.egui_ctx().os())
             {
                 let egui_event = egui::Event::Text(text);
                 let should_stop_propagation =
@@ -191,6 +189,25 @@ fn install_keydown(runner_ref: &WebRunner, target: &EventTarget) -> Result<(), J
             on_keydown(event, runner);
         },
     )
+}
+
+/// The text this `keydown` types. With Ctrl held, only a character that `AltGr` typed.
+fn typed_text(
+    event: &web_sys::KeyboardEvent,
+    modifiers: egui::Modifiers,
+    os: egui::os::OperatingSystem,
+) -> Option<String> {
+    if !crate::web_keys::types_text(
+        modifiers.ctrl,
+        modifiers.alt,
+        modifiers.mac_cmd,
+        event.get_modifier_state("AltGraph"),
+        os == egui::os::OperatingSystem::Mac,
+    ) {
+        return None;
+    }
+    text_from_keyboard_event(event)
+        .filter(|text| !modifiers.ctrl || crate::web_keys::is_altgr_character(text))
 }
 
 #[expect(clippy::needless_pass_by_value)] // So that we can pass it directly to `add_event_listener`

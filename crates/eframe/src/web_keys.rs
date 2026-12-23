@@ -19,6 +19,38 @@ pub fn text_from_key(key: &str) -> Option<&str> {
     (!key.is_empty() && !is_named_key(key)).then_some(key)
 }
 
+/// Whether a `keydown` with these modifiers held may type its character as text.
+///
+/// Ctrl alone and Command (`meta`) make a chord. Alt alone, and Option on a Mac, type characters.
+/// So does `AltGr`: a browser on Windows holds Ctrl and Alt together for it, and may also report the
+/// `AltGraph` state. With Ctrl held the caller also asks [`is_altgr_character`].
+#[expect(clippy::fn_params_excessive_bools)] // the four modifiers of a key event, and the Mac
+pub fn types_text(ctrl: bool, alt: bool, meta: bool, alt_graph: bool, mac: bool) -> bool {
+    !meta && (!ctrl || alt_graph || (alt && !mac))
+}
+
+/// Whether `key`, the `KeyboardEvent.key` of a press with Ctrl held that [`types_text`], is a
+/// character that `AltGr` typed, and not the key's own letter in a Ctrl+Alt chord.
+///
+/// A browser names a chord that types nothing by the key with Ctrl and Alt taken away, so
+/// Ctrl+Alt+R is `"r"`. The `AltGraph` state does not tell the two apart, for a browser on Windows
+/// may report it for any Ctrl and Alt. So one character counts only if `AltGr` can type it: not an
+/// ASCII letter or digit, not a space, `.` or `,` (the signs a chord is often on), and no letter
+/// outside the Latin script (the key's own letter on a Russian or Greek layout).
+pub fn is_altgr_character(key: &str) -> bool {
+    let mut chars = key.chars();
+    let (Some(first), None) = (chars.next(), chars.next()) else {
+        return false;
+    };
+    !(first.is_control() || first.is_ascii_alphanumeric() || matches!(first, ' ' | '.' | ','))
+        && (!first.is_alphabetic() || is_latin_letter(first))
+}
+
+/// Whether an alphabetic `c` is of the Latin script (with the ordinal marks and the micro sign).
+fn is_latin_letter(c: char) -> bool {
+    matches!(c, 'ª' | 'µ' | 'º' | '\u{c0}'..='\u{2ff}' | '\u{1e00}'..='\u{1eff}')
+}
+
 /// The letter key for a `KeyboardEvent.code` value `KeyA` … `KeyZ`.
 fn letter_for_code(code: &str) -> Option<egui::Key> {
     let letter = code.strip_prefix("Key")?;
@@ -268,6 +300,66 @@ mod tests {
             "a", "A", "F", "1", " ", "/", "é", "ф", "Ж", "ש", "ب", "لا", "λ", "ß", "😀",
         ] {
             assert_eq!(text_from_key(key), Some(key), "{key:?}");
+        }
+    }
+
+    #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+    #[cfg_attr(not(target_arch = "wasm32"), test)]
+    fn the_modifiers_of_a_press_that_may_type_text() {
+        // (ctrl, alt, meta, alt_graph, mac, types)
+        for (ctrl, alt, meta, alt_graph, mac, types) in [
+            (false, false, false, false, false, true),
+            (false, true, false, false, false, true), // Alt alone
+            (true, false, false, false, false, false), // Ctrl alone
+            (true, true, false, false, false, true),  // AltGr in a browser on Windows
+            (true, true, false, true, false, true),
+            (false, false, false, true, false, true), // AltGraph alone
+            (true, false, false, true, false, true),
+            (false, false, true, false, false, false), // Command or the Windows key
+            (true, true, true, true, false, false),
+            (false, false, false, false, true, true),
+            (false, true, false, false, true, true), // Option on a Mac
+            (true, false, false, false, true, false),
+            (true, true, false, false, true, false), // Control and Option on a Mac
+            (false, false, true, false, true, false),
+        ] {
+            assert_eq!(
+                types_text(ctrl, alt, meta, alt_graph, mac),
+                types,
+                "ctrl={ctrl} alt={alt} meta={meta} alt_graph={alt_graph} mac={mac}"
+            );
+        }
+    }
+
+    #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+    #[cfg_attr(not(target_arch = "wasm32"), test)]
+    fn the_characters_altgr_types() {
+        for key in [
+            "€", "@", "ł", "ś", "ą", "Ł", "ß", "µ", "®", "²", "°", "₽", "{", "[", "]", "}", "\\",
+            "|", "~", "#", "😀",
+        ] {
+            assert!(is_altgr_character(key), "{key:?}");
+        }
+        // A chord's own key, a named key, and nothing.
+        for key in [
+            "r",
+            "P",
+            "4",
+            " ",
+            ".",
+            ",",
+            "ф",
+            "λ",
+            "ש",
+            "ب",
+            "لا",
+            "",
+            "Dead",
+            "Unidentified",
+            "AltGraph",
+            "F5",
+        ] {
+            assert!(!is_altgr_character(key), "{key:?}");
         }
     }
 
