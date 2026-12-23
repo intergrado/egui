@@ -6295,7 +6295,8 @@ pub fn create_winit_window_attributes_with_startup_notify(
     #[cfg(all(feature = "wayland", target_os = "linux"))]
     if let Some(app_id) = _app_id {
         use winit::platform::wayland::WindowAttributesExtWayland as _;
-        window_attributes = window_attributes.with_name(app_id, "");
+        // X11 reads both as `WM_CLASS` (instance, class); Wayland reads the first only, as its app ID.
+        window_attributes = window_attributes.with_name(app_id.clone(), app_id);
     }
 
     // Consume the activation token our launcher handed us, so the first
@@ -7206,6 +7207,28 @@ mod tests {
         assert_eq!(
             logical_fallback_key_from_key_code(KeyCode::KeyC),
             Some(Key::C)
+        );
+    }
+}
+
+#[cfg(all(test, feature = "wayland", target_os = "linux"))]
+mod window_name_tests {
+    use super::{ViewportBuilder, create_winit_window_attributes_with_startup_notify};
+
+    #[test]
+    fn the_app_id_is_both_the_instance_and_the_class() {
+        let attributes = create_winit_window_attributes_with_startup_notify(
+            &egui::Context::default(),
+            ViewportBuilder::default().with_app_id("org.example.app"),
+            false,
+        );
+        // winit keeps the names private: its `Debug` output is the way to read them back.
+        let shown = format!("{attributes:?}");
+        assert!(
+            shown.contains(
+                r#"ApplicationName { general: "org.example.app", instance: "org.example.app" }"#
+            ),
+            "{shown}"
         );
     }
 }
