@@ -14,6 +14,7 @@ The default font definitions use byte accessors that preserve static font loadin
 targets. In browser builds they store the same bundled fonts compressed with Brotli and decode
 each font once on first use. All glyphs and font bytes are retained; existing public raw-byte
 constants remain available. Tests compare decompressed data with each original font file.
+An accessor never panics: bytes that could not be decoded would come back empty, which is no font.
 
 Consumers that build their own font definitions can use `hack_regular()`, `ubuntu_light()`,
 `egui_icons()`, and the feature-gated `noto_emoji_regular()` and `emoji_icon()` accessors to

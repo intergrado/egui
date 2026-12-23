@@ -74,13 +74,15 @@ mod compressed;
 macro_rules! font_bytes {
     ($name:ident, $bytes:ident) => {
         #[doc = concat!("Bytes of [`", stringify!($bytes), "`], decoded once on browser targets.")]
+        ///
+        /// Empty on a browser target if the packed copy in the binary cannot be decoded, which the copy
+        /// the build script makes always can. Empty bytes are no font: leave them out of the font
+        /// definitions, since `epaint` panics on a font it cannot parse.
         pub fn $name() -> &'static [u8] {
             #[cfg(target_arch = "wasm32")]
             {
                 static DATA: std::sync::OnceLock<Vec<u8>> = std::sync::OnceLock::new();
-                DATA.get_or_init(|| {
-                    compressed::decode(compressed::$bytes).expect("valid build-generated font data")
-                })
+                DATA.get_or_init(|| compressed::decode(compressed::$bytes).unwrap_or_default())
             }
             #[cfg(not(target_arch = "wasm32"))]
             $bytes
